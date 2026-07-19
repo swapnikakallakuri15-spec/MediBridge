@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MediBridge</title>
+<style>
+  /* ---------- Basic setup ---------- */
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+  body { background: #f4faf9; color: #1e293b; }
+
+  /* ---------- Navbar ---------- */
+  nav {
+    background: #0f766e;
+    color: white;
+    padding: 16px 30px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  nav .logo { font-size: 1.3rem; font-weight: 700; }
+  nav .cart-btn {
+    background: rgba(255,255,255,0.15);
+    color: white;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    position: relative;
+  }
+  nav .cart-btn:hover { background: rgba(255,255,255,0.28); }
+  .cart-count {
+    position: absolute; top: -8px; right: -8px;
+    background: #f97316; color: white;
+    font-size: 0.7rem; padding: 2px 6px; border-radius: 50%;
+  }
+
+  /* ---------- Login / Register box ---------- */
+  #authSection { max-width: 400px; margin: 60px auto; background: white;
+    padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
+  #authSection h2 { color: #0f766e; margin-bottom: 20px; text-align: center; }
+  #authSection input {
+    width: 100%; padding: 10px; margin-bottom: 12px;
+    border: 1px solid #e2e8f0; border-radius: 8px;
+  }
+  #authSection button {
+    width: 100%; padding: 10px; background: #0f766e; color: white;
+    border: none; border-radius: 8px; cursor: pointer; font-weight: 600;
+  }
+  #authSection button:hover { background: #0b5c56; }
+  #authSwitch { text-align: center; margin-top: 12px; font-size: 0.85rem; color: #64748b; cursor: pointer; }
+  #authSwitch span { color: #0f766e; font-weight: 600; }
+
+  /* ---------- Main app (hidden until logged in) ---------- */
+  #appSection { display: none; padding: 20px 30px 60px; }
+
+  .search-bar { display: flex; gap: 10px; margin-bottom: 20px; }
+  .search-bar input {
+    flex: 1; padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 8px;
+  }
+
+  .med-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  .med-card {
+    background: white; border: 1px solid #e2e8f0; border-radius: 12px;
+    padding: 16px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .med-card h4 { color: #0b5c56; }
+  .med-card .meta { font-size: 0.8rem; color: #64748b; }
+  .med-card .price { font-weight: 700; font-size: 1.1rem; }
+  .med-card button {
+    margin-top: 8px; background: #0f766e; color: white; border: none;
+    padding: 8px; border-radius: 8px; cursor: pointer;
+  }
+
+  /* ---------- Cart modal ---------- */
+  #cartOverlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+    align-items: center; justify-content: center;
+  }
+  #cartBox {
+    background: white; border-radius: 12px; padding: 24px; width: 400px; max-height: 80vh; overflow-y: auto;
+  }
+  #cartBox h3 { color: #0b5c56; margin-bottom: 16px; }
+  .cart-item { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .cart-item button { border: 1px solid #e2e8f0; background: white; border-radius: 6px; cursor: pointer; padding: 2px 8px; }
+  #cartTotal { font-weight: 700; margin-top: 12px; border-top: 1px solid #e2e8f0; padding-top: 10px; }
+  #checkoutBtn, #closeCartBtn {
+    width: 100%; padding: 10px; margin-top: 10px; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;
+  }
+  #checkoutBtn { background: #0f766e; color: white; }
+  #closeCartBtn { background: #f1f5f9; color: #1e293b; }
+</style>
+</head>
+<body>
+
+  <!-- ============ NAVBAR ============ -->
+  <nav>
+    <div class="logo">Medi<span style="color:#99f6e4">Bridge</span></div>
+    <button class="cart-btn" onclick="openCart()" id="navCartBtn" style="display:none;">
+      🛒 Cart <span class="cart-count" id="cartCount">0</span>
+    </button>
+  </nav>
+
+  <!-- ============ LOGIN / REGISTER ============ -->
+  <div id="authSection">
+    <h2 id="authTitle">Log In</h2>
+    <input type="text" id="nameInput" placeholder="Full name" style="display:none;">
+    <input type="email" id="emailInput" placeholder="Email">
+    <input type="password" id="passwordInput" placeholder="Password">
+    <button onclick="handleAuth()" id="authBtn">Log In</button>
+    <div id="authSwitch">Don't have an account? <span>Register</span></div>
+  </div>
+
+  <!-- ============ MAIN APP ============ -->
+  <div id="appSection">
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="Search medicines..." oninput="renderMedicines()">
+    </div>
+    <div class="med-grid" id="medGrid"></div>
+  </div>
+
+  <!-- ============ CART MODAL ============ -->
+  <div id="cartOverlay">
+    <div id="cartBox">
+      <h3>Your Cart</h3>
+      <div id="cartItemsList"></div>
+      <div id="cartTotal">Total: ₹0.00</div>
+      <button id="checkoutBtn" onclick="checkout()">Place Order</button>
+      <button id="closeCartBtn" onclick="closeCart()">Close</button>
+    </div>
+  </div>
+
+<script>
+  // ==========================================================
+  // STEP 1 — FRONTEND ONLY
+  // This uses hardcoded sample data instead of a real backend.
+  // In the next step we'll replace SAMPLE_MEDICINES and the
+  // fake login with real fetch() calls to an Express API.
+  // ==========================================================
+
+  const SAMPLE_MEDICINES = [
+    { id: 1, name: "Paracetamol 500mg", meta: "Cipla · Fever & pain relief", price: 25 },
+    { id: 2, name: "Amoxicillin 250mg", meta: "Sun Pharma · Antibiotic", price: 60 },
+    { id: 3, name: "Vitamin C 500mg", meta: "HealthVit · Immunity booster", price: 120 },
+    { id: 4, name: "Cetirizine 10mg", meta: "Dr Reddy's · Allergy relief", price: 18 },
+    { id: 5, name: "Metformin 500mg", meta: "Zydus · Diabetes care", price: 45 },
+    { id: 6, name: "Band-Aid Strips", meta: "Johnson & Johnson · First aid", price: 55 }
+  ];
+
+  let isRegisterMode = false;
+  let cart = []; // { id, name, price, quantity }
+
+  // ---------- Fake auth (frontend-only for now) ----------
+  function handleAuth() {
+    const email = document.getElementById('emailInput').value.trim();
+    const password = document.getElementById('passwordInput').value.trim();
+
+    if (!email || !password) {
+      alert('Please enter email and password.');
+      return;
+    }
+
+    // Step 1 has no backend, so we just accept any input and "log in".
+    // Step 2 will replace this with a real fetch('/api/auth/login') call.
+    document.getElementById('authSection').style.display = 'none';
+    document.getElementById('appSection').style.display = 'block';
+    document.getElementById('navCartBtn').style.display = 'inline-block';
+    renderMedicines();
+  }
+
+  function switchAuthMode() {
+    isRegisterMode = !isRegisterMode;
+    document.getElementById('authTitle').textContent = isRegisterMode ? 'Register' : 'Log In';
+    document.getElementById('authBtn').textContent = isRegisterMode ? 'Create Account' : 'Log In';
+    document.getElementById('nameInput').style.display = isRegisterMode ? 'block' : 'none';
+    document.getElementById('authSwitch').innerHTML = isRegisterMode
+      ? 'Already have an account? <span>Log In</span>'
+      : "Don't have an account? <span>Register</span>";
+  }
+  document.getElementById('authSwitch').addEventListener('click', switchAuthMode);
+
+  // ---------- Medicine catalog ----------
+  function renderMedicines() {
+    const query = document.getElementById('searchInput').value.toLowerCase();
+    const grid = document.getElementById('medGrid');
+    const filtered = SAMPLE_MEDICINES.filter(m => m.name.toLowerCase().includes(query));
+
+    grid.innerHTML = filtered.map(m => `
+      <div class="med-card">
+        <h4>${m.name}</h4>
+        <div class="meta">${m.meta}</div>
+        <div class="price">₹${m.price.toFixed(2)}</div>
+        <button onclick="addToCart(${m.id})">Add to Cart</button>
+      </div>
+    `).join('');
+  }
+
+  // ---------- Cart ----------
+  function addToCart(id) {
+    const med = SAMPLE_MEDICINES.find(m => m.id === id);
+    const existing = cart.find(i => i.id === id);
+    if (existing) {
+      existing.quantity += 1;
+    } else {
+      cart.push({ id: med.id, name: med.name, price: med.price, quantity: 1 });
+    }
+    updateCartCount();
+  }
+
+  function updateCartCount() {
+    document.getElementById('cartCount').textContent = cart.reduce((sum, i) => sum + i.quantity, 0);
+  }
+
+  function openCart() {
+    renderCart();
+    document.getElementById('cartOverlay').style.display = 'flex';
+  }
+  function closeCart() {
+    document.getElementById('cartOverlay').style.display = 'none';
+  }
+
+  function renderCart() {
+    const list = document.getElementById('cartItemsList');
+    if (cart.length === 0) {
+      list.innerHTML = '<p style="color:#64748b;">Your cart is empty.</p>';
+    } else {
+      list.innerHTML = cart.map((item, idx) => `
+        <div class="cart-item">
+          <span>${item.name} × ${item.quantity}</span>
+          <div>
+            <button onclick="changeQty(${idx}, -1)">-</button>
+            <button onclick="changeQty(${idx}, 1)">+</button>
+          </div>
+        </div>
+      `).join('');
+    }
+    const total = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
+    document.getElementById('cartTotal').textContent = `Total: ₹${total.toFixed(2)}`;
+  }
+
+  function changeQty(idx, delta) {
+    cart[idx].quantity += delta;
+    if (cart[idx].quantity <= 0) cart.splice(idx, 1);
+    updateCartCount();
+    renderCart();
+  }
+
+  function checkout() {
+    if (cart.length === 0) {
+      alert('Your cart is empty.');
+      return;
+    }
+    // Step 1 just simulates placing an order.
+    // Step 2 will POST this cart to a real /api/orders endpoint.
+    alert('Order placed! (This is a demo — no backend connected yet.)');
+    cart = [];
+    updateCartCount();
+    closeCart();
+  }
+</script>
+</body>
+</html>
